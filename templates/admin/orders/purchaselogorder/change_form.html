@@ -1,0 +1,37 @@
+{% extends "admin/change_form.html" %}
+{% load i18n %}
+
+{% block extrahead %}{{ block.super }}
+<style>
+  .object-tools .resend-email-tool { display: inline; margin: 0; padding: 0; }
+  .object-tools .resend-email-tool button {
+    display: inline-block;
+    background: var(--object-tools-bg, #417690);
+    color: var(--object-tools-fg, #fff);
+    font-weight: 400;
+    font-size: 0.6875rem;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    line-height: 1.75;
+    padding: 3px 12px;
+    border: none;
+    border-radius: 15px;
+    cursor: pointer;
+  }
+  .object-tools .resend-email-tool button:hover {
+    background: var(--object-tools-hover-bg, #205067);
+  }
+</style>
+{% endblock %}
+
+{% block object-tools-items %}
+  {% if can_resend_email %}
+    <li>
+      <form class="resend-email-tool" method="post" action="{{ resend_email_url }}">
+        {% csrf_token %}
+        <button type="submit">{% trans "Resend customer email" %}</button>
+      </form>
+    </li>
+  {% endif %}
+  {{ block.super }}
+{% endblock %}

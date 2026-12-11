@@ -149,9 +149,14 @@ class PurchaseLogOrderForm(forms.ModelForm):
         return cleaned_data
 
 
+# Statuses whose customer email can be (re)sent.
+EMAIL_STATUSES = ('ready for pickup', 'delivery scheduled')
+
+
 @admin.register(PurchaseLogOrder)
 class PurchaseLogAdmin(StatusEmailFeedbackMixin, admin.ModelAdmin):
     form = PurchaseLogOrderForm
+    change_form_template = 'admin/orders/purchaselogorder/change_form.html'
     list_display = (
         'order_number', 'email', 'full_name', 'status', 'delivery_option',
         'pickup_location_name', 'window_start', 'window_end', 'logged_items', 'created_at',
@@ -187,8 +192,52 @@ class PurchaseLogAdmin(StatusEmailFeedbackMixin, admin.ModelAdmin):
                 self.admin_site.admin_view(self.mark_canceled),
                 name='orders_purchaselogorder_mark_canceled',
             ),
+            path(
+                '<int:pk>/resend-email/',
+                self.admin_site.admin_view(self.resend_email),
+                name='orders_purchaselogorder_resend_email',
+            ),
         ]
         return custom + urls
+
+    def change_view(self, request, object_id, form_url='', extra_context=None):
+        extra_context = extra_context or {}
+        order = self.get_object(request, object_id)
+        if order is not None and order.status in EMAIL_STATUSES:
+            extra_context['can_resend_email'] = True
+            extra_context['resend_email_url'] = reverse(
+                'admin:orders_purchaselogorder_resend_email', args=[order.pk]
+            )
+        return super().change_view(request, object_id, form_url, extra_context)
+
+    def resend_email(self, request, pk):
+        if request.method == 'POST':
+            from .emails import send_status_update
+
+            order = Order.objects.filter(pk=pk).first()
+            if order is None:
+                self.message_user(request, 'Order not found.', messages.ERROR)
+                return redirect('admin:orders_purchaselogorder_changelist')
+            if order.status not in EMAIL_STATUSES:
+                self.message_user(
+                    request,
+                    'A customer email is only available for the "ready for pickup" '
+                    'and "delivery scheduled" statuses.',
+                    messages.WARNING,
+                )
+            elif send_status_update(order):
+                self.message_user(
+                    request, f'Customer email resent to {order.email}.', messages.SUCCESS
+                )
+            else:
+                self.message_user(
+                    request,
+                    f'The customer email to {order.email} could not be sent. '
+                    'Please try again or contact the customer directly.',
+                    messages.ERROR,
+                )
+            return redirect('admin:orders_purchaselogorder_change', pk)
+        return redirect('admin:orders_purchaselogorder_change', pk)
 
     def mark_completed(self, request, pk):
         if request.method == 'POST':

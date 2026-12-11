@@ -104,3 +104,48 @@ class AdminEmailFailureWarningTests(TestCase):
             self._save_status(request)
         warnings = [m.message for m in get_messages(request)]
         self.assertFalse(any('could not be sent' in m for m in warnings), warnings)
+
+
+@override_settings(EMAIL_BACKEND='django.core.mail.backends.locmem.EmailBackend')
+class AdminResendEmailTests(TestCase):
+    """The change-page button (re)sends the customer email on demand."""
+
+    def setUp(self):
+        self.admin = PurchaseLogAdmin(PurchaseLogOrder, AdminSite())
+        self.customer = Customer.objects.create(email='buyer@example.com', full_name='Buyer One')
+        self.product = Product.objects.create(name='Serum', sku='serum-1', price='10.00')
+        self.order = Order.objects.create(
+            customer=self.customer,
+            email=self.customer.email,
+            full_name=self.customer.full_name,
+            status='in progress',
+        )
+        OrderItem.objects.create(
+            order=self.order, product=self.product, quantity=1, unit_price='10.00'
+        )
+        mail.outbox.clear()
+
+    def _post_request(self):
+        request = RequestFactory().post(f'/admin/orders/purchaselogorder/{self.order.pk}/resend-email/')
+        SessionMiddleware(lambda r: r).process_request(request)
+        request.session.save()
+        setattr(request, '_messages', FallbackStorage(request))
+        return request
+
+    def test_resend_sends_email_and_reports_success(self):
+        self.order.status = 'ready for pickup'
+        self.order.save(update_fields=['status'])
+        mail.outbox.clear()  # drop the (uncommitted) transition email
+        request = self._post_request()
+        self.admin.resend_email(request, self.order.pk)
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertEqual(mail.outbox[0].to, ['buyer@example.com'])
+        msgs = [m.message for m in get_messages(request)]
+        self.assertTrue(any('resent to' in m for m in msgs), msgs)
+
+    def test_resend_warns_for_non_fulfilment_status(self):
+        request = self._post_request()  # order is still 'in progress'
+        self.admin.resend_email(request, self.order.pk)
+        self.assertEqual(len(mail.outbox), 0)
+        msgs = [m.message for m in get_messages(request)]
+        self.assertTrue(any('only available' in m for m in msgs), msgs)
