@@ -19,6 +19,26 @@
           <option value="delivery" {% if order.delivery_option == "delivery" %}selected{% endif %}>{% trans "ORDER_DELIVERY_DELIVERY" %}</option>
         </select>
       </label>
+      <div id="order-pickup-wrap" class="pickup-location-wrap">
+        <span class="order-pickup-label">{% trans "ORDER_PICKUP_LOCATION" %}</span>
+        {% if pickup_locations %}
+          <ul class="pickup-location-options">
+            {% for loc in pickup_locations %}
+              <li class="pickup-location-option">
+                <input type="radio" name="pickup_location" id="order_pickup_location_{{ loc.id }}"
+                       value="{{ loc.id }}"
+                       {% if order.pickup_location_id == loc.id %}checked{% endif %} disabled>
+                <label for="order_pickup_location_{{ loc.id }}">
+                  <span class="pickup-location-name">{{ loc.name }}</span>
+                  {% if loc.address %}<span class="pickup-location-address">{{ loc.address }}</span>{% endif %}
+                </label>
+              </li>
+            {% endfor %}
+          </ul>
+        {% else %}
+          <p class="muted">{% trans "ORDER_PICKUP_NONE" %}</p>
+        {% endif %}
+      </div>
       <label id="delivery-address-wrap" class="delivery-address-wrap">
         {% trans "ORDER_ADDRESS" %}
         <input type="text" id="delivery-address" name="delivery_address" placeholder="{% trans "ORDER_ADDRESS_PLACEHOLDER" %}" value="{{ order.delivery_address }}" disabled>
@@ -59,15 +79,19 @@
   <script>
     const deliverySelect = document.querySelector('#delivery-option');
     const addressWrap = document.querySelector('#delivery-address-wrap');
+    const pickupWrap = document.querySelector('#order-pickup-wrap');
     const optionsForm = document.querySelector('#order-options-form');
     const editButton = document.querySelector('#order-edit-button');
     const paymentSelect = document.querySelector('#payment-option');
 
-    if (deliverySelect && addressWrap) {
-      addressWrap.style.display = deliverySelect.value === 'delivery' ? 'block' : 'none';
-      deliverySelect.addEventListener('change', () => {
-        addressWrap.style.display = deliverySelect.value === 'delivery' ? 'block' : 'none';
-      });
+    if (deliverySelect) {
+      const toggleOrderFields = () => {
+        const isDelivery = deliverySelect.value === 'delivery';
+        if (addressWrap) addressWrap.style.display = isDelivery ? 'block' : 'none';
+        if (pickupWrap) pickupWrap.style.display = isDelivery ? 'none' : 'block';
+      };
+      toggleOrderFields();
+      deliverySelect.addEventListener('change', toggleOrderFields);
     }
 
     if (optionsForm && editButton) {
@@ -81,6 +105,9 @@
           if (paymentSelect) paymentSelect.disabled = false;
           const addressInput = document.querySelector('#delivery-address');
           if (addressInput) addressInput.disabled = false;
+          document.querySelectorAll('#order-pickup-wrap input[type="radio"]').forEach((radio) => {
+            radio.disabled = false;
+          });
         }
       });
     }

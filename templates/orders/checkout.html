@@ -31,6 +31,27 @@
           </select>
           {{ form.delivery_option.errors }}
         </p>
+        <div id="checkout-pickup-wrap" class="pickup-location-wrap">
+          <label>{% trans "ORDER_PICKUP_LOCATION" %}</label>
+          {% if form.pickup_location.field.queryset %}
+            <ul class="pickup-location-options">
+              {% for loc in form.pickup_location.field.queryset %}
+                <li class="pickup-location-option">
+                  <input type="radio" name="pickup_location" id="id_pickup_location_{{ loc.id }}"
+                         value="{{ loc.id }}"
+                         {% if form.pickup_location.value|stringformat:"s" == loc.id|stringformat:"s" %}checked{% endif %}>
+                  <label for="id_pickup_location_{{ loc.id }}">
+                    <span class="pickup-location-name">{{ loc.name }}</span>
+                    {% if loc.address %}<span class="pickup-location-address">{{ loc.address }}</span>{% endif %}
+                  </label>
+                </li>
+              {% endfor %}
+            </ul>
+          {% else %}
+            <p class="muted">{% trans "ORDER_PICKUP_NONE" %}</p>
+          {% endif %}
+          {{ form.pickup_location.errors }}
+        </div>
         <p id="checkout-address-wrap" class="delivery-address-wrap">
           <label for="id_delivery_address">{% trans "ORDER_ADDRESS" %}</label>
           <textarea name="delivery_address" id="id_delivery_address" placeholder="{% trans "ORDER_ADDRESS_PLACEHOLDER" %}">{{ form.delivery_address.value|default:"" }}</textarea>
@@ -49,12 +70,19 @@
       <script>
         const checkoutDelivery = document.querySelector('#id_delivery_option');
         const checkoutAddressWrap = document.querySelector('#checkout-address-wrap');
-        if (checkoutDelivery && checkoutAddressWrap) {
-          const toggleAddress = () => {
-            checkoutAddressWrap.style.display = checkoutDelivery.value === 'delivery' ? 'block' : 'none';
+        const checkoutPickupWrap = document.querySelector('#checkout-pickup-wrap');
+        if (checkoutDelivery) {
+          const toggleDeliveryFields = () => {
+            const isDelivery = checkoutDelivery.value === 'delivery';
+            if (checkoutAddressWrap) {
+              checkoutAddressWrap.style.display = isDelivery ? 'block' : 'none';
+            }
+            if (checkoutPickupWrap) {
+              checkoutPickupWrap.style.display = isDelivery ? 'none' : 'block';
+            }
           };
-          toggleAddress();
-          checkoutDelivery.addEventListener('change', toggleAddress);
+          toggleDeliveryFields();
+          checkoutDelivery.addEventListener('change', toggleDeliveryFields);
         }
       </script>
       {% if stock_issues %}

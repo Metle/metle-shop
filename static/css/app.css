@@ -852,6 +852,49 @@
       align-items: start;
     }
 
+    .pickup-location-wrap {
+      margin: 12px 0;
+    }
+
+    .order-pickup-label {
+      display: block;
+      font-weight: 600;
+    }
+
+    .pickup-location-options {
+      list-style: none;
+      margin: 8px 0 0;
+      padding: 0;
+      display: grid;
+      gap: 8px;
+    }
+
+    .pickup-location-option {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      padding: 10px 12px;
+      border: 1px solid #f0d9cc;
+      border-radius: 10px;
+      background: #fff3ed;
+    }
+
+    .pickup-location-option label {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      cursor: pointer;
+    }
+
+    .pickup-location-name {
+      font-weight: 600;
+    }
+
+    .pickup-location-address {
+      font-size: 0.85em;
+      color: #8a6f61;
+    }
+
     .checkout-item {
       display: flex;
       align-items: center;

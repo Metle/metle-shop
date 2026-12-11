@@ -10,7 +10,7 @@ from store.models import CurrencyRate, Product
 
 from .emails import send_order_notification
 from .forms import CheckoutForm
-from .models import Order, OrderItem
+from .models import Order, OrderItem, PickupLocation
 
 def _get_or_create_cart(request):
     if not request.session.session_key:
@@ -53,6 +53,11 @@ def checkout(request):
                     if delivery_option == 'delivery'
                     else ''
                 )
+                pickup_location = (
+                    form.cleaned_data['pickup_location']
+                    if delivery_option == 'pick-up'
+                    else None
+                )
 
                 order = Order.objects.create(
                     customer=customer,
@@ -60,9 +65,17 @@ def checkout(request):
                     full_name=customer.full_name,
                     status='pending',
                     delivery_option=delivery_option,
+                    pickup_location=pickup_location,
+                    pickup_location_name=pickup_location.name if pickup_location else '',
                     delivery_address=delivery_address,
                     payment_option=form.cleaned_data['payment_option'],
                 )
+
+                # Remember the chosen pick-up point as the customer's default
+                # so it is pre-selected on their next order.
+                if pickup_location and customer.default_pickup_location_id != pickup_location.id:
+                    customer.default_pickup_location = pickup_location
+                    customer.save(update_fields=['default_pickup_location'])
 
                 for item in items:
                     OrderItem.objects.create(
@@ -86,6 +99,9 @@ def checkout(request):
         initial = {}
         if customer:
             initial = {'full_name': customer.full_name, 'email': customer.email}
+            if customer.default_pickup_location_id:
+                initial['delivery_option'] = 'pick-up'
+                initial['pickup_location'] = customer.default_pickup_location_id
         form = CheckoutForm(initial=initial)
 
     return render(request, 'orders/checkout.html', {'form': form, 'items': items})
@@ -105,10 +121,27 @@ def order_detail(request, order_id):
         delivery_option = request.POST.get('delivery_option', '').strip()
         delivery_address = request.POST.get('delivery_address', '').strip()
         payment_option = request.POST.get('payment_option', '').strip()
+        pickup_location = None
+        if delivery_option == 'pick-up':
+            pickup_location_id = request.POST.get('pickup_location', '').strip()
+            if pickup_location_id:
+                pickup_location = PickupLocation.objects.filter(
+                    id=pickup_location_id, is_active=True
+                ).first()
         order.delivery_option = delivery_option
         order.delivery_address = delivery_address if delivery_option == 'delivery' else ''
+        order.pickup_location = pickup_location
+        order.pickup_location_name = pickup_location.name if pickup_location else ''
         order.payment_option = payment_option
-        order.save(update_fields=['delivery_option', 'delivery_address', 'payment_option'])
+        order.save(update_fields=[
+            'delivery_option', 'delivery_address', 'pickup_location',
+            'pickup_location_name', 'payment_option',
+        ])
+
+        # Keep the customer's default pick-up point in sync with their edit.
+        if pickup_location and order.customer_id and order.customer.default_pickup_location_id != pickup_location.id:
+            order.customer.default_pickup_location = pickup_location
+            order.customer.save(update_fields=['default_pickup_location'])
         return redirect(reverse('order_detail', kwargs={'order_id': order.id}))
     items = order.items.select_related('product')
     code = request.session.get('currency', 'USD')
@@ -134,5 +167,11 @@ def order_detail(request, order_id):
     return render(
         request,
         'orders/order_detail.html',
-        {'order': order, 'items': items, 'total': total, 'currency_symbol': symbol},
+        {
+            'order': order,
+            'items': items,
+            'total': total,
+            'currency_symbol': symbol,
+            'pickup_locations': PickupLocation.objects.filter(is_active=True),
+        },
     )

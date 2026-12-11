@@ -274,6 +274,12 @@ msgstr "Afhalen"
 msgid "ORDER_DELIVERY_DELIVERY"
 msgstr "Bezorgen"
 
+msgid "ORDER_PICKUP_LOCATION"
+msgstr "Afhaallocatie"
+
+msgid "ORDER_PICKUP_NONE"
+msgstr "Er zijn op dit moment geen afhaallocaties beschikbaar."
+
 msgid "ORDER_ADDRESS"
 msgstr "Adres"
 

@@ -7,7 +7,7 @@ from django.shortcuts import redirect
 from django.urls import path, reverse
 from django.utils.html import format_html
 
-from .models import EmailTemplate, Order, OrderItem, PurchaseLog, PurchaseLogOrder
+from .models import EmailTemplate, Order, OrderItem, PickupLocation, PurchaseLog, PurchaseLogOrder
 
 # Statuses that lock the order from further edits.
 LOCKED_STATUSES = ('completed', 'canceled')
@@ -39,6 +39,15 @@ class EmailTemplateAdmin(admin.ModelAdmin):
     readonly_fields = ('updated_at',)
 
 
+@admin.register(PickupLocation)
+class PickupLocationAdmin(admin.ModelAdmin):
+    list_display = ('name', 'is_active', 'sort_order', 'created_at')
+    list_editable = ('is_active', 'sort_order')
+    list_filter = ('is_active',)
+    search_fields = ('name', 'address')
+    fields = ('name', 'address', 'is_active', 'sort_order')
+
+
 class OrderItemInline(admin.TabularInline):
     model = OrderItem
     extra = 0
@@ -46,7 +55,7 @@ class OrderItemInline(admin.TabularInline):
 
 @admin.register(Order)
 class OrderAdmin(admin.ModelAdmin):
-    list_display = ('id', 'email', 'full_name', 'status', 'order_total', 'delivery_option', 'payment_option', 'created_at')
+    list_display = ('id', 'email', 'full_name', 'status', 'order_total', 'delivery_option', 'pickup_location_name', 'payment_option', 'created_at')
     list_filter = ('status', 'created_at')
     search_fields = ('email', 'full_name')
     inlines = [OrderItemInline]
@@ -121,18 +130,18 @@ class PurchaseLogAdmin(admin.ModelAdmin):
     form = PurchaseLogOrderForm
     list_display = (
         'order_number', 'email', 'full_name', 'status', 'delivery_option',
-        'window_start', 'window_end', 'logged_items', 'created_at',
+        'pickup_location_name', 'window_start', 'window_end', 'logged_items', 'created_at',
         'complete_button', 'cancel_button',
     )
     search_fields = ('order_number', 'email', 'full_name')
     list_filter = ('status', 'created_at')
     fields = (
-        'order_number', 'full_name', 'email', 'delivery_option', 'delivery_address',
-        'status', 'window_start', 'window_end', 'created_at',
+        'order_number', 'full_name', 'email', 'delivery_option', 'pickup_location_name',
+        'delivery_address', 'status', 'window_start', 'window_end', 'created_at',
     )
     readonly_fields = (
-        'order_number', 'full_name', 'email', 'delivery_option', 'delivery_address',
-        'created_at',
+        'order_number', 'full_name', 'email', 'delivery_option', 'pickup_location_name',
+        'delivery_address', 'created_at',
     )
     inlines = [PurchaseLogItemInline]
 

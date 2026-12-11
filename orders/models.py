@@ -5,6 +5,26 @@ from accounts.models import Customer
 from store.models import Product
 
 
+class PickupLocation(models.Model):
+    """Catalogue of pick-up points the shop owner can fill from the admin."""
+
+    name = models.CharField(max_length=200)
+    address = models.TextField(blank=True)
+    is_active = models.BooleanField(
+        default=True, help_text='Only active locations are offered at checkout.'
+    )
+    sort_order = models.PositiveIntegerField(
+        default=0, help_text='Lower numbers are shown first.'
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ('sort_order', 'name')
+
+    def __str__(self) -> str:
+        return self.name
+
+
 class Order(models.Model):
     STATUS_CHOICES = [
         ('pending', 'Pending'),
@@ -21,6 +41,12 @@ class Order(models.Model):
     full_name = models.CharField(max_length=200)
     status = models.CharField(max_length=20, choices=STATUS_CHOICES, default='pending')
     delivery_option = models.CharField(max_length=20, blank=True)
+    pickup_location = models.ForeignKey(
+        PickupLocation, on_delete=models.SET_NULL, null=True, blank=True, related_name='orders'
+    )
+    # Snapshot of the chosen pick-up point at order time, kept so the order
+    # record survives catalogue edits/deletions (same pattern as OrderItem.unit_price).
+    pickup_location_name = models.CharField(max_length=200, blank=True)
     delivery_address = models.TextField(blank=True)
     payment_option = models.CharField(max_length=20, blank=True)
     window_start = models.DateTimeField(

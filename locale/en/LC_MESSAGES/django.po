@@ -277,6 +277,12 @@ msgstr "Pick-up"
 msgid "ORDER_DELIVERY_DELIVERY"
 msgstr "Delivery"
 
+msgid "ORDER_PICKUP_LOCATION"
+msgstr "Pick-up location"
+
+msgid "ORDER_PICKUP_NONE"
+msgstr "No pick-up locations are available right now."
+
 msgid "ORDER_ADDRESS"
 msgstr "Address"
 
