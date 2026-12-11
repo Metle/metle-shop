@@ -2,6 +2,7 @@ from decimal import Decimal
 
 from django import forms
 from django.contrib import admin, messages
+from django.db import transaction
 from django.middleware.csrf import get_token
 from django.shortcuts import redirect
 from django.urls import path, reverse
@@ -11,6 +12,29 @@ from .models import EmailTemplate, Order, OrderItem, PickupLocation, PurchaseLog
 
 # Statuses that lock the order from further edits.
 LOCKED_STATUSES = ('completed', 'canceled')
+
+
+class StatusEmailFeedbackMixin:
+    """Warn in the admin when a status-change email to the customer fails.
+
+    ``Order.save`` schedules the customer email via ``transaction.on_commit``;
+    this registers a follow-up callback that runs right after it and surfaces a
+    warning if ``send_status_update`` flagged the send as failed.
+    """
+
+    def save_model(self, request, obj, form, change):
+        super().save_model(request, obj, form, change)
+
+        def _warn_if_email_failed():
+            if getattr(obj, '_status_email_failed', False):
+                self.message_user(
+                    request,
+                    f"Order {obj.order_number or obj.pk}: the status-update email to "
+                    f"{obj.email} could not be sent. Please contact the customer directly.",
+                    level=messages.WARNING,
+                )
+
+        transaction.on_commit(_warn_if_email_failed)
 
 
 class WysiwygWidget(forms.Textarea):
@@ -54,7 +78,7 @@ class OrderItemInline(admin.TabularInline):
 
 
 @admin.register(Order)
-class OrderAdmin(admin.ModelAdmin):
+class OrderAdmin(StatusEmailFeedbackMixin, admin.ModelAdmin):
     list_display = ('id', 'email', 'full_name', 'status', 'order_total', 'delivery_option', 'pickup_location_name', 'payment_option', 'currency', 'created_at')
     list_filter = ('status', 'created_at')
     search_fields = ('email', 'full_name')
@@ -126,7 +150,7 @@ class PurchaseLogOrderForm(forms.ModelForm):
 
 
 @admin.register(PurchaseLogOrder)
-class PurchaseLogAdmin(admin.ModelAdmin):
+class PurchaseLogAdmin(StatusEmailFeedbackMixin, admin.ModelAdmin):
     form = PurchaseLogOrderForm
     list_display = (
         'order_number', 'email', 'full_name', 'status', 'delivery_option',

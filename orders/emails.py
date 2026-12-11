@@ -35,8 +35,9 @@ def _render(key, context_dict):
 
 
 def _send(key, context_dict, recipient):
+    """Send one templated email. Returns True on success, False otherwise."""
     if not recipient:
-        return
+        return False
     try:
         subject, html_body = _render(key, context_dict)
         message = EmailMultiAlternatives(
@@ -47,8 +48,10 @@ def _send(key, context_dict, recipient):
         )
         message.attach_alternative(html_body, 'text/html')
         message.send()
+        return True
     except Exception:
         logger.exception("Failed to send '%s' email to %s", key, recipient)
+        return False
 
 
 def _price_lines(order, total_usd):
@@ -100,7 +103,13 @@ def send_order_notification(order):
 
 
 def send_status_update(order):
-    """Email the customer when the order reaches a fulfilment status."""
+    """Email the customer when the order reaches a fulfilment status.
+
+    Records the outcome on ``order._status_email_failed`` so callers (e.g. the
+    admin) can surface a warning when delivery fails. Returns True on success.
+    """
     if order.status not in ('ready for pickup', 'delivery scheduled'):
-        return
-    _send(order.status, _order_context(order), order.email)
+        return None
+    sent = _send(order.status, _order_context(order), order.email)
+    order._status_email_failed = not sent
+    return sent
