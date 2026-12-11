@@ -156,8 +156,10 @@ class EmailTemplate(models.Model):
             'HTML email body. Django template placeholders are available: '
             '{{ order.order_number }}, {{ order.full_name }}, {{ order.email }}, '
             '{{ order.delivery_option }}, {{ order.delivery_address }}, '
-            '{{ order.window_start }}, {{ order.window_end }}, {{ total }}, and '
-            '{% for item in items %}{{ item.product.name }} x {{ item.quantity }}{% endfor %}.'
+            '{{ order.pickup_location_name }}, {{ order.window_start }}, '
+            '{{ order.window_end }}, {{ total }}, and '
+            '{% for item in items %}{{ item.product.name }} x {{ item.quantity }}{% endfor %}. '
+            'Dates can be formatted, e.g. {{ order.window_start|date:"D j M Y, H:i" }}.'
         )
     )
     updated_at = models.DateTimeField(auto_now=True)

@@ -24,8 +24,11 @@ DEFAULT_TEMPLATES = {
         'body': (
             '<p>Hi {{ order.full_name }},</p>\n'
             '<p>Your order <strong>{{ order.order_number }}</strong> is ready for pickup.</p>\n'
+            '{% if order.pickup_location_name %}'
+            '<p>Pickup location: {{ order.pickup_location_name }}</p>\n'
+            '{% endif %}'
             '{% if order.window_start and order.window_end %}'
-            '<p>Pickup window: {{ order.window_start }} &ndash; {{ order.window_end }}</p>\n'
+            '<p>Pickup time: {{ order.window_start|date:"D j M Y, H:i" }} &ndash; {{ order.window_end|date:"H:i" }}</p>\n'
             '{% endif %}'
             '<p>Thank you for shopping with Utsukushi.</p>'
         ),
@@ -39,7 +42,7 @@ DEFAULT_TEMPLATES = {
             '<p>Delivery address: {{ order.delivery_address }}</p>\n'
             '{% endif %}'
             '{% if order.window_start and order.window_end %}'
-            '<p>Delivery window: {{ order.window_start }} &ndash; {{ order.window_end }}</p>\n'
+            '<p>Delivery time: {{ order.window_start|date:"D j M Y, H:i" }} &ndash; {{ order.window_end|date:"H:i" }}</p>\n'
             '{% endif %}'
             '<p>Thank you for shopping with Utsukushi.</p>'
         ),
