@@ -49,6 +49,9 @@ class Order(models.Model):
     pickup_location_name = models.CharField(max_length=200, blank=True)
     delivery_address = models.TextField(blank=True)
     payment_option = models.CharField(max_length=20, blank=True)
+    # Snapshot of the currency the customer was shopping in at order time, so
+    # emails/totals stay accurate even if they later change their preference.
+    currency = models.CharField(max_length=8, blank=True)
     window_start = models.DateTimeField(
         null=True, blank=True, help_text='Start of the pickup or delivery time window.'
     )
@@ -74,7 +77,14 @@ class Order(models.Model):
         last_increment = int(last_order_number[-4:]) if last_order_number else 0
         return f"{prefix}{last_increment + 1:04d}"
 
-    def _record_purchase_log(self):
+    def record_purchase_log(self):
+        """Snapshot purchased quantities into the stock-tracking log.
+
+        Idempotent: does nothing if this order already has logs, so it is safe
+        to call both at order creation and on later status transitions.
+        """
+        if self.purchase_logs.exists():
+            return
         items = self.items.select_related('product')
         if not items.exists():
             return
@@ -106,7 +116,7 @@ class Order(models.Model):
             super().save(*args, **kwargs)
 
         if self.status == 'in progress' and previous_status != 'in progress':
-            self._record_purchase_log()
+            self.record_purchase_log()
 
         if self.status in ('ready for pickup', 'delivery scheduled') and previous_status != self.status:
             from .emails import send_status_update
@@ -156,9 +166,11 @@ class EmailTemplate(models.Model):
             'HTML email body. Django template placeholders are available: '
             '{{ order.order_number }}, {{ order.full_name }}, {{ order.email }}, '
             '{{ order.delivery_option }}, {{ order.delivery_address }}, '
-            '{{ order.pickup_location_name }}, {{ order.window_start }}, '
-            '{{ order.window_end }}, {{ total }}, and '
+            '{{ order.pickup_location_name }}, {{ order.payment_option }}, '
+            '{{ order.window_start }}, {{ order.window_end }}, {{ total }}, and '
             '{% for item in items %}{{ item.product.name }} x {{ item.quantity }}{% endfor %}. '
+            'Amount due in each currency: '
+            '{% for p in prices %}{{ p.code }} {{ p.symbol }}{{ p.amount }}{% endfor %}. '
             'Dates can be formatted, e.g. {{ order.window_start|date:"D j M Y, H:i" }}.'
         )
     )

@@ -1,5 +1,5 @@
 import logging
-from decimal import Decimal
+from decimal import Decimal, ROUND_HALF_UP
 
 from django.conf import settings
 from django.core.mail import EmailMultiAlternatives
@@ -51,11 +51,45 @@ def _send(key, context_dict, recipient):
         logger.exception("Failed to send '%s' email to %s", key, recipient)
 
 
+def _price_lines(order, total_usd):
+    """Build the amount-due lines shown in customer emails.
+
+    Always includes SRD. The other currency is EUR when the customer picked
+    Euro, otherwise USD (the base currency). Returns a list of
+    {'code', 'symbol', 'amount'} dicts.
+    """
+    from store.models import CurrencyRate
+
+    def convert(rate):
+        return (total_usd * rate).quantize(Decimal('0.01'), rounding=ROUND_HALF_UP)
+
+    # Prefer the currency snapshotted on the order; fall back to the
+    # customer's current preference for orders placed before the snapshot.
+    selected_currency = (order.currency or '').upper()
+    if not selected_currency and order.customer_id and order.customer:
+        selected_currency = (order.customer.currency or '').upper()
+
+    lines = []
+    if selected_currency == 'EUR':
+        eur = CurrencyRate.objects.filter(code='EUR').first()
+        if eur:
+            lines.append({'code': 'EUR', 'symbol': eur.symbol or '€', 'amount': convert(eur.rate)})
+    if not lines:
+        lines.append({'code': 'USD', 'symbol': '$', 'amount': convert(Decimal('1'))})
+
+    srd = CurrencyRate.objects.filter(code='SRD').first()
+    if srd:
+        lines.append({'code': 'SRD', 'symbol': srd.symbol or 'SR$', 'amount': convert(srd.rate)})
+    return lines
+
+
 def _order_context(order):
+    total = _order_total(order)
     return {
         'order': order,
         'items': list(order.items.select_related('product')),
-        'total': _order_total(order),
+        'total': total,
+        'prices': _price_lines(order, total),
     }
 
 

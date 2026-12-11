@@ -55,7 +55,7 @@ class OrderItemInline(admin.TabularInline):
 
 @admin.register(Order)
 class OrderAdmin(admin.ModelAdmin):
-    list_display = ('id', 'email', 'full_name', 'status', 'order_total', 'delivery_option', 'pickup_location_name', 'payment_option', 'created_at')
+    list_display = ('id', 'email', 'full_name', 'status', 'order_total', 'delivery_option', 'pickup_location_name', 'payment_option', 'currency', 'created_at')
     list_filter = ('status', 'created_at')
     search_fields = ('email', 'full_name')
     inlines = [OrderItemInline]
@@ -137,11 +137,12 @@ class PurchaseLogAdmin(admin.ModelAdmin):
     list_filter = ('status', 'created_at')
     fields = (
         'order_number', 'full_name', 'email', 'delivery_option', 'pickup_location_name',
-        'delivery_address', 'status', 'window_start', 'window_end', 'created_at',
+        'delivery_address', 'payment_option', 'currency', 'status', 'window_start',
+        'window_end', 'created_at',
     )
     readonly_fields = (
         'order_number', 'full_name', 'email', 'delivery_option', 'pickup_location_name',
-        'delivery_address', 'created_at',
+        'delivery_address', 'payment_option', 'currency', 'created_at',
     )
     inlines = [PurchaseLogItemInline]
 

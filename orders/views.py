@@ -69,6 +69,7 @@ def checkout(request):
                     pickup_location_name=pickup_location.name if pickup_location else '',
                     delivery_address=delivery_address,
                     payment_option=form.cleaned_data['payment_option'],
+                    currency=request.session.get('currency', 'USD'),
                 )
 
                 # Remember the chosen pick-up point as the customer's default
@@ -85,8 +86,10 @@ def checkout(request):
                         unit_price=item.product.price,
                     )
 
-                # Flip to 'in progress' now that the items exist so the
-                # status transition records the purchase log.
+                # Subtract stock as soon as the order is created, independent
+                # of any later status change (record_purchase_log is idempotent).
+                order.record_purchase_log()
+
                 order.status = 'in progress'
                 order.save(update_fields=['status'])
 
